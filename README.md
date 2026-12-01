@@ -41,3 +41,26 @@ Use typed operations, explicit state ownership, bounded queues and replaceable I
 
 Layout: `src/` domain/adapters, `tests/` fixtures, `formal/` models, `bench/` workloads, `docs/` evidence. See [spec](https://github.com/atto-lang/atto-spec) and [POC conformance](https://github.com/atto-poc/atto-poc-conformance).
 <!-- /atto-poc-roadmap-v1 -->
+
+<!-- atto-poc-implementation-v2 -->
+## Detailed implementation design (proposed)
+
+**Components:** Agent state actor, typed capability registry, bounded task queue, audit journal. Explicit ownership, typed interfaces and bounded queues.
+
+### Algorithm and implementation order
+Start with mock tools and deterministic workflows; explicit capability allowlist and human approval for consequential actions, bounded steps/time/tokens; no autonomous external security workflows.
+
+### Executable acceptance workload
+Run mock research task, reject unauthorized capability, terminate loop at budget, cancel and resume from checkpoint.
+
+### Formal obligations
+Capability confinement, budget monotonicity and audit consistency. Document bounds, assumptions and counterexamples.
+
+### Benchmark
+Task latency, queue overhead and memory per agent. Pin source/compiler SHAs, workload and executed runner; measure allocations and peak memory.
+
+### Delivery gates
+1. Deterministic Atto fixture and negative tests.
+2. Actual guest integration and bounded-resource/failure tests.
+3. Formal checks and applicable backend parity; report unsupported and NOT_EXECUTED explicitly. AOT and zero-guest-GC require measured evidence.
+<!-- /atto-poc-implementation-v2 -->
