@@ -17,8 +17,8 @@ define class Agent as
     self.phase = 0;
     return true;
   }
-  pub cancel(mut self Agent)(): bool {
-    if self.phase != 1; do return false; fi
+  pub cancel(mut self Agent)(int ticket): bool {
+    if self.phase != 1 || ticket != self.generation; do return false; fi
     self.phase = 0;
     return true;
   }
@@ -34,8 +34,8 @@ fnc exercise(): void {
   check(!agent.begin(2) && agent.budget() == 2 && agent.ticket() == 0, "deny unknown capability");
   check(agent.begin(1) && agent.budget() == 1 && !agent.begin(1), "single in-flight");
   val old = agent.ticket();
-  check(agent.cancel() && !agent.finish(old) && agent.count() == 0, "cancel fences completion");
-  check(agent.begin(1) && agent.ticket() != old && !agent.finish(old), "stale ticket rejected");
+  check(agent.cancel(old) && !agent.cancel(old) && !agent.finish(old) && agent.count() == 0, "cancel fences completion");
+  check(agent.begin(1) && agent.ticket() != old && !agent.finish(old) && !agent.cancel(old), "stale ticket rejected");
   check(agent.finish(agent.ticket()) && !agent.finish(agent.ticket()), "exactly one completion");
   check(agent.count() == 1 && agent.budget() == 0 && !agent.begin(1), "budget exhaustion");
 }
