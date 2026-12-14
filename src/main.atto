@@ -1,0 +1,45 @@
+// Finite mock capability protocol. No external tool or operating-system access.
+define class Agent as
+  let int remaining = 2;
+  let int phase = 0;
+  let int generation = 0;
+  let int completed = 0;
+  pub begin(mut self Agent)(int capability): bool {
+    if capability != 1 || self.phase != 0 || self.remaining <= 0; do return false; fi
+    self.remaining = self.remaining-1;
+    self.generation = self.generation+1;
+    self.phase = 1;
+    return true;
+  }
+  pub finish(mut self Agent)(int ticket): bool {
+    if self.phase != 1 || ticket != self.generation; do return false; fi
+    self.completed = self.completed+1;
+    self.phase = 0;
+    return true;
+  }
+  pub cancel(mut self Agent)(): bool {
+    if self.phase != 1; do return false; fi
+    self.phase = 0;
+    return true;
+  }
+  pub fnc budget(): int { return self.remaining; }
+  pub fnc ticket(): int { return self.generation; }
+  pub fnc count(): int { return self.completed; }
+end
+fnc check(bool ok,String scenario): void {
+  if !ok; do rt fail(scenario); fi
+}
+fnc exercise(): void {
+  let mut Agent agent = new Agent();
+  check(!agent.begin(2) && agent.budget() == 2 && agent.ticket() == 0, "deny unknown capability");
+  check(agent.begin(1) && agent.budget() == 1 && !agent.begin(1), "single in-flight");
+  val old = agent.ticket();
+  check(agent.cancel() && !agent.finish(old) && agent.count() == 0, "cancel fences completion");
+  check(agent.begin(1) && agent.ticket() != old && !agent.finish(old), "stale ticket rejected");
+  check(agent.finish(agent.ticket()) && !agent.finish(agent.ticket()), "exactly one completion");
+  check(agent.count() == 1 && agent.budget() == 0 && !agent.begin(1), "budget exhaustion");
+}
+pub fnc main(): void {
+  exercise();
+  stdio.stdout.println("PASS agent-runtime");
+}
