@@ -1,0 +1,78 @@
+// Scenario: capability budget and ticket fencing, guest-side.
+//
+// Mirrors the finite mock capability protocol exercised by src/main.atto and
+// modeled symbolically in formal/agent-i64.smt2: an agent holds a small
+// budget, admits at most one in-flight operation, and every admitted
+// operation mints a fresh generation ticket. Completion and cancellation are
+// only accepted against the current ticket, so stale tickets are rejected
+// and exactly one completion can ever be recorded.
+
+define class MiniAgent as
+  let int remaining = 1;
+  let int phase = 0;
+  let int generation = 0;
+  let int completed = 0;
+
+  pub begin(mut self MiniAgent)(int capability): bool {
+    if capability != 1 || self.phase != 0 || self.remaining <= 0; do
+      return false;
+    fi
+    self.remaining = self.remaining - 1;
+    self.generation = self.generation + 1;
+    self.phase = 1;
+    return true;
+  }
+  pub cancel(mut self MiniAgent)(int ticket): bool {
+    if self.phase != 1 || ticket != self.generation; do
+      return false;
+    fi
+    self.phase = 0;
+    return true;
+  }
+  pub finish(mut self MiniAgent)(int ticket): bool {
+    if self.phase != 1 || ticket != self.generation; do
+      return false;
+    fi
+    self.completed = self.completed + 1;
+    self.phase = 0;
+    return true;
+  }
+  pub fnc budget(): int { return self.remaining; }
+  pub fnc ticket(): int { return self.generation; }
+  pub fnc count(): int { return self.completed; }
+end
+
+fnc expect(bool ok, String what): void {
+  if !ok; do rt fail(what); fi
+}
+
+fnc verify(): void {
+  let mut MiniAgent agent = new MiniAgent();
+
+  // An unknown capability is denied and leaves the budget untouched.
+  expect(!agent.begin(2) && agent.budget() == 1, "unknown capability denied");
+
+  // The single admitted operation mints generation 1.
+  expect(agent.begin(1) && agent.budget() == 0 && agent.ticket() == 1, "admit and mint ticket");
+  expect(!agent.begin(1), "no second in-flight operation");
+
+  // A stale ticket (generation 0, from before admission) is rejected.
+  expect(!agent.cancel(0) && !agent.finish(0), "stale tickets rejected");
+
+  // Cancelling against the current ticket fences completion entirely.
+  expect(agent.cancel(agent.ticket()), "cancel accepted");
+  expect(!agent.finish(agent.ticket()) && agent.count() == 0, "cancel fences completion");
+
+  // Re-admission is impossible: the budget is exhausted.
+  expect(!agent.begin(1) && agent.count() == 0, "budget exhaustion");
+
+  // A fresh agent can complete exactly once against its own ticket.
+  let mut MiniAgent fresh = new MiniAgent();
+  expect(fresh.begin(1) && fresh.finish(fresh.ticket()), "finish accepted");
+  expect(!fresh.finish(fresh.ticket()) && fresh.count() == 1, "exactly one completion");
+}
+
+pub fnc main(): void {
+  verify();
+  stdio.stdout.println("PASS capability-agent");
+}
